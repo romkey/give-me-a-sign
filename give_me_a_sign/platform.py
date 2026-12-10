@@ -13,6 +13,8 @@ import os
 import time
 import wifi
 import socketpool
+import microcontroller
+import supervisor
 
 import adafruit_ntp
 
@@ -22,6 +24,13 @@ WIFI_RETRY_MIN_S = 5
 WIFI_RETRY_MAX_S = 90
 # bound each connect attempt so a missing AP can't stall the loop for long
 WIFI_CONNECT_TIMEOUT_S = 10
+
+
+def _enum_name(value) -> str:
+    """Last dotted part of a CircuitPython enum, e.g. ``BROWNOUT``."""
+    if value is None:
+        return "unknown"
+    return str(value).rsplit(".", 1)[-1]
 
 
 class Platform:
@@ -107,6 +116,24 @@ class Platform:
             self._wifi_restored_flag = False
             return True
         return False
+
+    @property
+    def reset_reason(self) -> str:
+        """
+        Why the microcontroller last reset, e.g. ``POWER_ON``, ``SOFTWARE``,
+        ``BROWNOUT`` or ``WATCHDOG``. A crash that prints nothing is only
+        distinguishable from a requested restart by this.
+        """
+        cpu = getattr(microcontroller, "cpu", None)
+        return _enum_name(getattr(cpu, "reset_reason", None))
+
+    @property
+    def safe_mode_reason(self) -> str:
+        """
+        Why CircuitPython last entered safe mode, ``NONE`` if it did not.
+        """
+        runtime = getattr(supervisor, "runtime", None)
+        return _enum_name(getattr(runtime, "safe_mode_reason", None))
 
     @property
     def wifi_is_connected(self) -> bool:

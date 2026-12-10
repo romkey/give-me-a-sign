@@ -195,6 +195,12 @@ class GiveMeASign:  # pylint: disable=too-many-instance-attributes
         """
         print(f"give_me_a_sign {__version__} from {globals().get('__file__', '?')}")
         print("modules: " + ", ".join(module.NAME for module in self.modules.modules()))
+        # A hard crash or brownout reboots without a word; the reset reason
+        # is the only trace of it once the sign is running again.
+        print(
+            f"reset reason: {self._platform.reset_reason}, "
+            f"safe mode: {self._platform.safe_mode_reason}"
+        )
 
     def start(self):
         """Bring the sign up: splash, WiFi, clock sync, and module setup."""
