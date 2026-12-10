@@ -225,6 +225,10 @@ circup install -r requirements-circuitpython.txt ./give_me_a_sign --py --upgrade
    `code.py`), and add `settings.toml` / environment as needed.
 4. Optionally copy `examples/config.json` to `/config.json` on `CIRCUITPY` to
    customize which modules rotate and for how long.
+5. Optionally copy `examples/safemode.py` to the root of `CIRCUITPY`. If
+   CircuitPython enters safe mode (hard fault, brown-out), it records why and
+   restarts the sign instead of leaving it dark; the reason then appears in
+   the boot log and the `diagnostics` payload.
 
 ## Modules
 

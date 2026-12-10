@@ -14,10 +14,10 @@ import time
 import wifi
 import socketpool
 import microcontroller
-import supervisor
 
 import adafruit_ntp
 
+from . import breadcrumb
 from .mqtt import SignMQTT
 
 WIFI_RETRY_MIN_S = 5
@@ -74,11 +74,14 @@ class Platform:
             # Catch broadly: if any connect error escaped, the caller's loop
             # would retry with no backoff and the blocking connect calls
             # would effectively freeze the display.
+            breadcrumb.mark(breadcrumb.WIFI_CONNECT)
             try:
                 wifi.radio.connect(ssid, password, timeout=WIFI_CONNECT_TIMEOUT_S)
             except (OSError, RuntimeError) as error:
                 print("wifi failure:", error)
                 return
+            finally:
+                breadcrumb.mark(breadcrumb.APP)
 
         self._refresh_socket_pool_and_ntp()
         self._wifi_backoff_s = WIFI_RETRY_MIN_S
@@ -97,8 +100,11 @@ class Platform:
 
         print("WiFi reconnect attempt")
         try:
+            breadcrumb.mark(breadcrumb.WIFI_CONNECT)
             wifi.radio.connect(ssid, password, timeout=WIFI_CONNECT_TIMEOUT_S)
+            breadcrumb.mark(breadcrumb.APP)
         except (OSError, RuntimeError) as error:
+            breadcrumb.mark(breadcrumb.APP)
             print("wifi reconnect failed:", error)
             self._wifi_next_retry_at = now + int(self._wifi_backoff_s * 1e9)
             self._wifi_backoff_s = min(self._wifi_backoff_s * 2, WIFI_RETRY_MAX_S)
@@ -130,10 +136,24 @@ class Platform:
     @property
     def safe_mode_reason(self) -> str:
         """
-        Why CircuitPython last entered safe mode, ``NONE`` if it did not.
+        Why the sign was in safe mode just before this boot, ``NONE`` if it
+        was not.
+
+        ``supervisor.runtime.safe_mode_reason`` cannot answer this: code.py
+        does not run in safe mode, and the reason is cleared on the way out.
+        ``safemode.py`` records it for us instead, so without that file
+        installed this is always ``NONE``.
         """
-        runtime = getattr(supervisor, "runtime", None)
-        return _enum_name(getattr(runtime, "safe_mode_reason", None))
+        return breadcrumb.safe_mode_reason()
+
+    @property
+    def reset_step(self) -> str:
+        """
+        What the sign was doing when the last run ended, e.g. ``mqtt_loop``.
+        ``restart`` is a reset the sign asked for; ``unknown`` means nothing
+        was recorded, as after a power loss.
+        """
+        return breadcrumb.previous()
 
     @property
     def wifi_is_connected(self) -> bool:
@@ -193,10 +213,13 @@ class Platform:
         if self._ntp is None or not self.wifi_is_connected:
             return None
 
+        breadcrumb.mark(breadcrumb.NTP)
         try:
             return self._ntp.datetime
         except (OSError, RuntimeError, ArithmeticError):
             return None
+        finally:
+            breadcrumb.mark(breadcrumb.APP)
 
     def start_mqtt(self) -> None:
         """Start the MQTT client."""

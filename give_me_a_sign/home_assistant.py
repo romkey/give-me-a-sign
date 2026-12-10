@@ -222,6 +222,11 @@ class HomeAssistant:
                 "value_template": "{{ value_json.safe_mode_reason }}",
                 "icon": "mdi:shield-alert",
             },
+            "reset_step": {
+                "name": "Last Step Before Reset",
+                "value_template": "{{ value_json.reset_step }}",
+                "icon": "mdi:foot-print",
+            },
         }
 
         module_entities = self._module_entities()

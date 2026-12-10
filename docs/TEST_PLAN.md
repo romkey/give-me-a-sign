@@ -363,7 +363,7 @@ mosquitto_pub -h $BROKER -t $SIGN/display/set -m 'OFF'
 | `$SIGN/display/state` | Retained `ON`/`OFF`, updated on every switch command |
 | `$SIGN/time/state` | Retained ISO 8601 UTC datetime; updated on connect, after `time/set`, and with diagnostics (~60 s) |
 | `$SIGN/data/state` | Retained full Data store JSON after `data/publish` |
-| `$SIGN/diagnostics` | JSON roughly every 60 s: uptime, time_utc, timezone_offset, free_memory, flash_free/size, rtc type (`software`/`DS3231`/`PCF8523`), wifi ssid/bssid/rssi, mac, IPv4, CircuitPython version, board id, reset_reason and safe_mode_reason (why the sign last restarted, e.g. `POWER_ON`, `SOFTWARE`, `BROWNOUT`, `WATCHDOG`), display dimensions. Sanity-check values against reality |
+| `$SIGN/diagnostics` | JSON roughly every 60 s: uptime, time_utc, timezone_offset, free_memory, flash_free/size, rtc type (`software`/`DS3231`/`PCF8523`), wifi ssid/bssid/rssi, mac, IPv4, CircuitPython version, board id, reset_reason (why the sign last restarted, e.g. `POWER_ON`, `SOFTWARE`, `BROWNOUT`, `WATCHDOG`), safe_mode_reason (`NONE` unless `safemode.py` is installed and the sign just left safe mode), reset_step (what the sign was doing when the last run ended, e.g. `mqtt_loop`; `restart` for a requested reset, `unknown` after a power loss), display dimensions. Sanity-check values against reality |
 | `homeassistant/.../config` | Autodiscovery configs for the switch, datetime, buttons, text entities, and sensors |
 
 ### 3.14 time/set

@@ -19,6 +19,7 @@ import supervisor
 
 import adafruit_minimqtt.adafruit_minimqtt as MQTT
 
+from . import breadcrumb
 from .home_assistant import HomeAssistant
 
 MQTT_RETRY_MIN_S = 5
@@ -122,7 +123,7 @@ class SignMQTT:  # pylint: disable=too-many-instance-attributes
         self._mqtt.subscribe(topic)
         self._mqtt.add_topic_callback(
             topic,
-            lambda client, topic, message, key=None: microcontroller.reset(),
+            lambda client, topic, message, key=None: self._restart(),
         )
 
         self._mqtt.subscribe(self._display_command_topic)
@@ -180,7 +181,14 @@ class SignMQTT:  # pylint: disable=too-many-instance-attributes
         self._mqtt_failures += 1
         if self._mqtt_failures >= MQTT_FAILURES_BEFORE_RESET:
             print("MQTT: too many consecutive failures, resetting MCU")
-            microcontroller.reset()
+            self._restart()
+
+    @staticmethod
+    def _restart():
+        # marked so the next boot can tell a restart we asked for from a
+        # crash, which reports the same SOFTWARE reset reason
+        breadcrumb.mark(breadcrumb.RESTART)
+        microcontroller.reset()
 
     def _teardown_client(self):
         try:
@@ -381,7 +389,9 @@ class SignMQTT:  # pylint: disable=too-many-instance-attributes
         if epoch is None:
             epoch = time.time()
         payload = self._epoch_to_iso_utc(epoch)
+        breadcrumb.mark(breadcrumb.TIME_PUBLISH)
         self._mqtt.publish(self._time_state_topic, payload, retain=True, qos=1)
+        breadcrumb.mark(breadcrumb.APP)
 
     def publish_data_store(self):
         """Publish every module's stored endpoint data to ``data/state``."""
@@ -405,7 +415,11 @@ class SignMQTT:  # pylint: disable=too-many-instance-attributes
             print("MQTT - disconnected, not publishing diagnostics")
             return
 
+        # Each native call below is marked first: if the core hangs inside
+        # one, the watchdog resets the sign and the mark names the culprit.
+        breadcrumb.mark(breadcrumb.STATVFS)
         flash = os.statvfs("/")
+        breadcrumb.mark(breadcrumb.APP)
         flash_size = flash[0] * flash[2]
         flash_free = flash[0] * flash[3]
 
@@ -413,20 +427,28 @@ class SignMQTT:  # pylint: disable=too-many-instance-attributes
         clock = self._app.modules.get("clock")
         timezone_offset = clock.timezone_offset if clock is not None else 0
 
+        breadcrumb.mark(breadcrumb.MEM_FREE)
+        free_memory = gc.mem_free()  # pylint: disable=no-member
+        breadcrumb.mark(breadcrumb.AP_INFO)
+        wifi_ssid = self._app.platform.wifi_ssid
+        wifi_bssid = self._app.platform.wifi_bssid
+        wifi_rssi = self._app.platform.wifi_rssi
+        breadcrumb.mark(breadcrumb.APP)
+
         info = {
             "uptime": time.monotonic_ns() / 1e9,
             "time_utc": now_utc,
             "time_utc_iso": self._epoch_to_iso_utc(now_utc),
             "timezone_offset": timezone_offset,
-            "free_memory": gc.mem_free(),  # pylint: disable=no-member
+            "free_memory": free_memory,
             "flash_free": flash_free,
             "flash_size": flash_size,
             "rtc": "software"
             if self._app.rtc.__class__.__name__ == "RTC"
             else self._app.rtc.__class__.__name__,
-            "wifi_ssid": self._app.platform.wifi_ssid,
-            "wifi_bssid": self._app.platform.wifi_bssid,
-            "wifi_rssi": self._app.platform.wifi_rssi,
+            "wifi_ssid": wifi_ssid,
+            "wifi_bssid": wifi_bssid,
+            "wifi_rssi": wifi_rssi,
             "mac_address": self._app.platform.wifi_mac_address,
             "ipv4address": str(self._app.platform.wifi_ip_address),
             "python_version": sys.version,
@@ -435,11 +457,15 @@ class SignMQTT:  # pylint: disable=too-many-instance-attributes
             "board": board.board_id,
             "reset_reason": self._app.platform.reset_reason,
             "safe_mode_reason": self._app.platform.safe_mode_reason,
+            "reset_step": self._app.platform.reset_step,
             "display_height": self._app.display.height,
             "display_width": self._app.display.width,
         }
 
-        self._mqtt.publish(f"{self._ha_sign_base}/diagnostics", json.dumps(info))
+        payload = json.dumps(info)
+        breadcrumb.mark(breadcrumb.DIAG_PUBLISH)
+        self._mqtt.publish(f"{self._ha_sign_base}/diagnostics", payload)
+        breadcrumb.mark(breadcrumb.APP)
 
     def loop(self):
         """Service the MQTT connection: reconnect, poll, and publish as needed."""
@@ -458,7 +484,9 @@ class SignMQTT:  # pylint: disable=too-many-instance-attributes
             return
 
         try:
+            breadcrumb.mark(breadcrumb.HA_LOOP)
             self._home_assistant.loop()
+            breadcrumb.mark(breadcrumb.APP)
 
             if time.monotonic_ns() > self._next_diagnostic_time:
                 print("MQTT publishing diagnostics")
@@ -466,8 +494,11 @@ class SignMQTT:  # pylint: disable=too-many-instance-attributes
                 self.publish_time_state()
                 self._next_diagnostic_time = time.monotonic_ns() + int(60e9)
 
+            breadcrumb.mark(breadcrumb.MQTT_LOOP)
             self._mqtt.loop(self._mqtt_loop_timeout)
+            breadcrumb.mark(breadcrumb.APP)
         except Exception as error:  # pylint: disable=broad-exception-caught
+            breadcrumb.mark(breadcrumb.APP)
             print("MQTT loop error:", error)
             self._teardown_client()
             self._on_mqtt_failure()

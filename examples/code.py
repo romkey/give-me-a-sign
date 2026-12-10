@@ -12,7 +12,7 @@ import framebufferio
 import microcontroller
 import supervisor
 
-from give_me_a_sign import GiveMeASign
+from give_me_a_sign import GiveMeASign, breadcrumb
 
 """
 Example of how you might use GiveMeASign() module
@@ -120,6 +120,7 @@ except Exception as startup_error:  # pylint: disable=broad-exception-caught
     print("Fatal error during startup:", startup_error)
     traceback.print_exception(startup_error)
     time.sleep(30)
+    breadcrumb.mark(breadcrumb.RESTART)
     microcontroller.reset()
 
 # Throttle tight error loops (serial / USB); align with give_me_a_sign CP 10+ (traceback API).
@@ -152,6 +153,7 @@ while True:
             _log_exception("OSError in app.loop():", outer_exception)
         except Exception as inner_exception:  # pylint: disable=broad-exception-caught
             print("Failed while formatting OSError traceback:", inner_exception)
+            breadcrumb.mark(breadcrumb.RESTART)
             microcontroller.reset()
         time.sleep(_OS_ERROR_BACKOFF_S)
     except Exception as outer_exception:  # pylint: disable=broad-exception-caught
@@ -159,5 +161,6 @@ while True:
             _log_exception("Exception in app.loop():", outer_exception)
         except Exception as inner_exception:  # pylint: disable=broad-exception-caught
             print("Failed while formatting traceback:", inner_exception)
+            breadcrumb.mark(breadcrumb.RESTART)
             microcontroller.reset()
         time.sleep(_LOOP_ERR_SLEEP_S)

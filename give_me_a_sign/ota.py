@@ -27,6 +27,7 @@ import terminalio
 import microcontroller
 from adafruit_display_text.label import Label
 
+from . import breadcrumb
 from .complication import FULL, Complication
 from .firmware_image import (
     AppImageFilter,
@@ -447,6 +448,7 @@ class OTA(SignModule):  # pylint: disable=too-many-instance-attributes
         if remaining_ns <= 0:
             self._set_state(STATE_COUNTDOWN, "rebooting now", error=None)
             self._flush_status(force=True)
+            breadcrumb.mark(breadcrumb.RESTART)
             microcontroller.reset()
             return
 

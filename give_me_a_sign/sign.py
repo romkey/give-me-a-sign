@@ -44,6 +44,7 @@ import adafruit_logging as Logger
 import adafruit_display_text.label
 
 from ._version import __version__
+from . import breadcrumb
 from .platform import Platform
 from ._paths import ASSETS_DIR
 from .config import load_config
@@ -199,7 +200,8 @@ class GiveMeASign:  # pylint: disable=too-many-instance-attributes
         # is the only trace of it once the sign is running again.
         print(
             f"reset reason: {self._platform.reset_reason}, "
-            f"safe mode: {self._platform.safe_mode_reason}"
+            f"safe mode: {self._platform.safe_mode_reason}, "
+            f"last step: {self._platform.reset_step}"
         )
 
     def start(self):
@@ -277,6 +279,8 @@ class GiveMeASign:  # pylint: disable=too-many-instance-attributes
 
     def loop(self) -> None:
         """Run one pass of the main loop: housekeeping, buttons, and display."""
+        # a step that raised instead of finishing must not stay on record
+        breadcrumb.mark(breadcrumb.APP)
         self._platform.loop()
 
         now = time.monotonic_ns()
@@ -336,6 +340,7 @@ class GiveMeASign:  # pylint: disable=too-many-instance-attributes
             group.append(line)
             self.show_group(group)
             time.sleep(2)
+            breadcrumb.mark(breadcrumb.RESTART)
             microcontroller.reset()
 
         if not self.button1.value:
