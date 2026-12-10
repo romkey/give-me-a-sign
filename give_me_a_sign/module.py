@@ -121,23 +121,34 @@ class ModuleStore:
             if key in self._data:
                 existing[key] = self._data[key]
 
+        # Every way out of here used to be silent, which made "the timezone
+        # did not survive a reboot" impossible to diagnose. Say why.
         try:
             storage.remount("/", False)
-        except RuntimeError:
+        except RuntimeError as error:
+            # CircuitPython refuses while a computer has CIRCUITPY over USB
+            print(f"store: cannot save {ModuleStore.SAVE_FILE}, remount: {error}")
             return False
 
         gc.collect()
 
+        saved = False
         try:
             with open(ModuleStore.SAVE_FILE, "w") as file:
                 file.write(json.dumps(existing))
-        except OSError:
-            return False
+            saved = True
+        except OSError as error:
+            print(f"store: cannot save {ModuleStore.SAVE_FILE}, write: {error}")
         finally:
             gc.collect()
-            storage.remount("/", True)
+            try:
+                storage.remount("/", True)
+            except RuntimeError as error:
+                print(f"store: cannot make {ModuleStore.SAVE_FILE} read-only: {error}")
 
-        return True
+        if saved:
+            print(f"store: saved {', '.join(self._persistent_keys)}")
+        return saved
 
     def _restore(self) -> bool:
         try:
