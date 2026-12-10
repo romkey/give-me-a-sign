@@ -16,7 +16,7 @@ import displayio
 import digitalio
 
 from adafruit_bitmap_font import bitmap_font
-from adafruit_display_text.scrolling_label import ScrollingLabel
+from adafruit_display_text.bitmap_label import Label
 from adafruit_debouncer import Button
 from adafruit_matrixportal.matrix import Matrix
 
@@ -80,9 +80,7 @@ while True:
         print(INDEX, files[INDEX])
 
         font = bitmap_font.load_font(ASSETS_DIR + "/fonts/" + files[INDEX])
-        label = ScrollingLabel(
-            font, text=TEXT, max_characters=len(TEXT), animate_time=0.5
-        )
+        label = Label(font, text=TEXT, max_characters=len(TEXT), animate_time=0.5)
         label.y = 10
         display.root_group = label
         DRAW = False
