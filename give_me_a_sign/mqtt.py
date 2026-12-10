@@ -433,6 +433,8 @@ class SignMQTT:  # pylint: disable=too-many-instance-attributes
             "circuitpython_version": ".".join([str(i) for i in sys.implementation[1]]),
             "platform": sys.platform,
             "board": board.board_id,
+            "reset_reason": self._app.platform.reset_reason,
+            "safe_mode_reason": self._app.platform.safe_mode_reason,
             "display_height": self._app.display.height,
             "display_width": self._app.display.width,
         }

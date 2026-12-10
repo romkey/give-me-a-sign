@@ -212,6 +212,16 @@ class HomeAssistant:
                 "value_template": "{{ value_json.rtc }}",
                 "icon": "mdi:clock-outline",
             },
+            "reset_reason": {
+                "name": "Reset Reason",
+                "value_template": "{{ value_json.reset_reason }}",
+                "icon": "mdi:restart-alert",
+            },
+            "safe_mode_reason": {
+                "name": "Safe Mode Reason",
+                "value_template": "{{ value_json.safe_mode_reason }}",
+                "icon": "mdi:shield-alert",
+            },
         }
 
         module_entities = self._module_entities()
