@@ -286,7 +286,9 @@ class GiveMeASign:  # pylint: disable=too-many-instance-attributes
         now = time.monotonic_ns()
         if now > self._next_gc_time:
             self._next_gc_time = now + GC_INTERVAL_NS
+            breadcrumb.mark(breadcrumb.GC)
             gc.collect()
+            breadcrumb.mark(breadcrumb.APP)
 
             if gc.mem_free() < FREE_MEMORY_LIMIT:  # pylint: disable=no-member
                 if now > self._next_low_memory_log_time:
@@ -295,25 +297,36 @@ class GiveMeASign:  # pylint: disable=too-many-instance-attributes
                         f"give_me_a_sign:low memory {gc.mem_free()}"  # pylint: disable=no-member
                     )
 
+        breadcrumb.mark(breadcrumb.BUTTONS)
         self.button1.update()
         self.button2.update()
+        breadcrumb.mark(breadcrumb.APP)
 
         try:
             self._loop_body()
         finally:
+            breadcrumb.mark(breadcrumb.DISPLAY_MASK)
             self._apply_display_mask()
+            breadcrumb.mark(breadcrumb.APP)
 
     def _loop_body(self) -> None:
         # pylint: disable=too-many-return-statements,too-many-branches
         # pylint: disable=too-many-statements
+        # Each module is marked before it runs: a watchdog reset inside one
+        # then names it, where "app" could only say "somewhere in the loop".
         for module in self.modules.interrupts():
-            if module.SIDE_EFFECT_ONLY and module.wants_interrupt():
-                module.on_side_effect()
+            if module.SIDE_EFFECT_ONLY:
+                breadcrumb.mark(breadcrumb.SIDE_EFFECT, module.registry_index)
+                if module.wants_interrupt():
+                    module.on_side_effect()
 
         for module in self.modules.modules():
+            breadcrumb.mark(breadcrumb.BACKGROUND, module.registry_index)
             module.background()
             if module.NEEDS_LOOP_ALWAYS:
+                breadcrumb.mark(breadcrumb.ALWAYS_LOOP, module.registry_index)
                 module.loop()
+        breadcrumb.mark(breadcrumb.APP)
 
         if self.button1.long_press:
             msg = "halted"
@@ -361,15 +374,18 @@ class GiveMeASign:  # pylint: disable=too-many-instance-attributes
         for module in self.modules.interrupts():
             if module.SIDE_EFFECT_ONLY:
                 continue
+            breadcrumb.mark(breadcrumb.INTERRUPT_SHOW, module.registry_index)
             if module.wants_interrupt() and module.show():
                 self._enter_interrupt(module)
                 return
+        breadcrumb.mark(breadcrumb.APP)
 
         if self._system_state == "ip":
             if self._is_time_up():
                 self._system_state = None
                 self._resume_rotation()
                 return
+            breadcrumb.mark(breadcrumb.IP_SCREEN)
             self.ip_screen.loop()
             return
 
@@ -385,9 +401,13 @@ class GiveMeASign:  # pylint: disable=too-many-instance-attributes
                 self._resume_rotation()
                 return
             if self._active_interrupt.ACTIVE_RENDER == "loop":
+                breadcrumb.mark(
+                    breadcrumb.INTERRUPT_LOOP, self._active_interrupt.registry_index
+                )
                 self._active_interrupt.loop()
             return
 
+        breadcrumb.mark(breadcrumb.ROTATION)
         self._run_rotation()
 
     def _enter_interrupt(self, module):
@@ -449,7 +469,10 @@ class GiveMeASign:  # pylint: disable=too-many-instance-attributes
             return
 
         if entry["type"] == "composed":
+            # a composed screen draws several modules; record which entry
+            breadcrumb.mark(breadcrumb.COMPOSED, min(self._rotation_index, 254))
             if not self._composer.show(entry):
+                breadcrumb.mark(breadcrumb.ROTATION)
                 self._advance_rotation()
             return
 
@@ -459,11 +482,15 @@ class GiveMeASign:  # pylint: disable=too-many-instance-attributes
             return
 
         if module.ACTIVE_RENDER == "loop":
+            breadcrumb.mark(breadcrumb.MODULE_LOOP, module.registry_index)
             module.loop()
         elif module.ACTIVE_RENDER == "show":
+            breadcrumb.mark(breadcrumb.MODULE_SHOW, module.registry_index)
             if not module.show():
+                breadcrumb.mark(breadcrumb.ROTATION)
                 self._advance_rotation()
         else:
+            breadcrumb.mark(breadcrumb.MODULE_SHOW, module.registry_index)
             module.show()
 
     def _set_countdown(self, seconds) -> None:

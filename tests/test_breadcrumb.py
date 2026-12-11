@@ -107,6 +107,51 @@ def test_every_step_has_a_name():
 _STEP_NAMES = {name.upper() for name in breadcrumb.NAMES}
 
 
+def test_module_step_names_the_module(memory):
+    breadcrumb.attach(memory, fresh=True)
+    breadcrumb.mark(breadcrumb.MODULE_LOOP, 1)
+
+    breadcrumb.attach(memory, fresh=True)
+    assert breadcrumb.previous() == "module_loop"
+    assert breadcrumb.describe(("clock", "weather")) == "module_loop:weather"
+
+
+def test_module_missing_from_this_boot_falls_back_to_its_index(memory):
+    breadcrumb.attach(memory, fresh=True)
+    breadcrumb.mark(breadcrumb.BACKGROUND, 7)
+
+    breadcrumb.attach(memory, fresh=True)
+    assert breadcrumb.describe(("clock",)) == "background:7"
+
+
+def test_composed_step_reports_the_rotation_entry(memory):
+    breadcrumb.attach(memory, fresh=True)
+    breadcrumb.mark(breadcrumb.COMPOSED, 3)
+
+    breadcrumb.attach(memory, fresh=True)
+    assert breadcrumb.describe(("clock",)) == "composed:3"
+
+
+def test_mark_without_detail_clears_the_last_one(memory):
+    breadcrumb.attach(memory, fresh=True)
+    breadcrumb.mark(breadcrumb.MODULE_LOOP, 1)
+    breadcrumb.mark(breadcrumb.GC)
+
+    breadcrumb.attach(memory, fresh=True)
+    assert breadcrumb.describe(("clock", "weather")) == "gc"
+
+
+def test_memory_from_before_details_existed_reads_cleanly(memory):
+    # sleep memory written by the first breadcrumb version has zeros where
+    # the detail bytes now live; that must not read as "module 0"
+    breadcrumb.attach(memory, fresh=True)
+    memory[breadcrumb.AT_CURRENT] = breadcrumb.MQTT_LOOP
+    memory[breadcrumb.AT_CURRENT_DETAIL] = 0
+
+    breadcrumb.attach(memory, fresh=True)
+    assert breadcrumb.describe(("clock",)) == "mqtt_loop"
+
+
 def test_missing_or_short_memory_falls_back(memory):
     breadcrumb.attach(None, fresh=True)
     breadcrumb.mark(breadcrumb.NTP)

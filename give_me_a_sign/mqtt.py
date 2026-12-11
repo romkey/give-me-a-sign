@@ -411,6 +411,8 @@ class SignMQTT:  # pylint: disable=too-many-instance-attributes
         print("mqtt: published full data store")
 
     def _publish_diagnostics(self):
+        # each field is read into a local so the read can be marked first
+        # pylint: disable=too-many-locals
         if not self._app.platform.wifi_is_connected:
             print("MQTT - disconnected, not publishing diagnostics")
             return
@@ -423,7 +425,10 @@ class SignMQTT:  # pylint: disable=too-many-instance-attributes
         flash_size = flash[0] * flash[2]
         flash_free = flash[0] * flash[3]
 
+        # time.time() is an I2C read when a hardware RTC is the time source
+        breadcrumb.mark(breadcrumb.DIAG_TIME)
         now_utc = time.time()
+        breadcrumb.mark(breadcrumb.APP)
         clock = self._app.modules.get("clock")
         timezone_offset = clock.timezone_offset if clock is not None else 0
 
@@ -433,6 +438,12 @@ class SignMQTT:  # pylint: disable=too-many-instance-attributes
         wifi_ssid = self._app.platform.wifi_ssid
         wifi_bssid = self._app.platform.wifi_bssid
         wifi_rssi = self._app.platform.wifi_rssi
+        breadcrumb.mark(breadcrumb.DIAG_ADDRESS)
+        mac_address = self._app.platform.wifi_mac_address
+        ipv4address = str(self._app.platform.wifi_ip_address)
+        breadcrumb.mark(breadcrumb.DIAG_DISPLAY)
+        display_height = self._app.display.height
+        display_width = self._app.display.width
         breadcrumb.mark(breadcrumb.APP)
 
         info = {
@@ -449,8 +460,8 @@ class SignMQTT:  # pylint: disable=too-many-instance-attributes
             "wifi_ssid": wifi_ssid,
             "wifi_bssid": wifi_bssid,
             "wifi_rssi": wifi_rssi,
-            "mac_address": self._app.platform.wifi_mac_address,
-            "ipv4address": str(self._app.platform.wifi_ip_address),
+            "mac_address": mac_address,
+            "ipv4address": ipv4address,
             "python_version": sys.version,
             "circuitpython_version": ".".join([str(i) for i in sys.implementation[1]]),
             "platform": sys.platform,
@@ -458,10 +469,11 @@ class SignMQTT:  # pylint: disable=too-many-instance-attributes
             "reset_reason": self._app.platform.reset_reason,
             "safe_mode_reason": self._app.platform.safe_mode_reason,
             "reset_step": self._app.platform.reset_step,
-            "display_height": self._app.display.height,
-            "display_width": self._app.display.width,
+            "display_height": display_height,
+            "display_width": display_width,
         }
 
+        breadcrumb.mark(breadcrumb.DIAG_JSON)
         payload = json.dumps(info)
         breadcrumb.mark(breadcrumb.DIAG_PUBLISH)
         self._mqtt.publish(f"{self._ha_sign_base}/diagnostics", payload)
@@ -489,7 +501,10 @@ class SignMQTT:  # pylint: disable=too-many-instance-attributes
             breadcrumb.mark(breadcrumb.APP)
 
             if time.monotonic_ns() > self._next_diagnostic_time:
+                # print goes to USB serial and the on-board terminal
+                breadcrumb.mark(breadcrumb.DIAG_PRINT)
                 print("MQTT publishing diagnostics")
+                breadcrumb.mark(breadcrumb.APP)
                 self._publish_diagnostics()
                 self.publish_time_state()
                 self._next_diagnostic_time = time.monotonic_ns() + int(60e9)

@@ -186,6 +186,9 @@ class SignModule:  # pylint: disable=too-few-public-methods
     DEFAULT_DURATION = 10
     NEEDS_LOOP_ALWAYS = False
     ACTIVE_RENDER = "show"  # "show", "loop", or "once"
+    # place in the registry, set on registration; what a crash breadcrumb
+    # records to say which module was running
+    registry_index = 255
 
     def __init__(self, app):
         self._app = app

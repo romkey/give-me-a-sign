@@ -149,11 +149,15 @@ class Platform:
     @property
     def reset_step(self) -> str:
         """
-        What the sign was doing when the last run ended, e.g. ``mqtt_loop``.
-        ``restart`` is a reset the sign asked for; ``unknown`` means nothing
-        was recorded, as after a power loss.
+        What the sign was doing when the last run ended, e.g. ``mqtt_loop``
+        or ``module_loop:clock``. ``restart`` is a reset the sign asked for;
+        ``unknown`` means nothing was recorded, as after a power loss.
+
+        A module is recorded by its place in the registry, so the name is
+        only right if the same modules load in the same order as last run.
         """
-        return breadcrumb.previous()
+        names = [module.NAME for module in self._app.modules.modules()]
+        return breadcrumb.describe(names)
 
     @property
     def wifi_is_connected(self) -> bool:

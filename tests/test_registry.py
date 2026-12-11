@@ -76,3 +76,12 @@ def test_discover_lib_modules(monkeypatch, tmp_path):
         "give_me_a_sign.registry.os.listdir", lambda _path: ["gmas_foo.py", "other.py"]
     )
     assert discover_lib_modules() == ["gmas_foo"]
+
+
+def test_register_records_each_modules_place():
+    app = _App()
+    registry = ModuleRegistry(app)
+    alpha, beta = _Alpha(app), _Beta(app)
+    registry.register(alpha)
+    registry.register(beta)
+    assert (alpha.registry_index, beta.registry_index) == (0, 1)

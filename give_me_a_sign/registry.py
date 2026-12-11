@@ -42,6 +42,7 @@ class ModuleRegistry:
                 )
                 return False
 
+        module.registry_index = len(self._modules)
         self._modules.append(module)
         self._by_name[name] = module
         for endpoint in module.ENDPOINTS:

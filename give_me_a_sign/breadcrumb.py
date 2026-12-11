@@ -42,7 +42,14 @@ AT_SAFE_STATE = 4
 AT_SAFE_LENGTH = 5
 AT_SAFE_TEXT = 6
 SAFE_TEXT_MAX = 32
-SIZE = AT_SAFE_TEXT + SAFE_TEXT_MAX
+# Added after examples/safemode.py shipped, so they go after the bytes it
+# knows about instead of moving them.
+AT_CURRENT_DETAIL = AT_SAFE_TEXT + SAFE_TEXT_MAX
+AT_PREVIOUS_DETAIL = AT_CURRENT_DETAIL + 1
+SIZE = AT_PREVIOUS_DETAIL + 1
+
+# detail byte when a step has nothing more to say
+NO_DETAIL = 255
 
 SAFE_NONE = 0
 # written by safemode.py, not yet seen by a normal boot
@@ -64,6 +71,24 @@ AP_INFO = 8
 DIAG_PUBLISH = 9
 TIME_PUBLISH = 10
 MQTT_LOOP = 11
+DIAG_PRINT = 12
+DIAG_TIME = 13
+DIAG_ADDRESS = 14
+DIAG_DISPLAY = 15
+DIAG_JSON = 16
+GC = 17
+BUTTONS = 18
+SIDE_EFFECT = 19
+BACKGROUND = 20
+ALWAYS_LOOP = 21
+INTERRUPT_SHOW = 22
+INTERRUPT_LOOP = 23
+IP_SCREEN = 24
+ROTATION = 25
+COMPOSED = 26
+MODULE_LOOP = 27
+MODULE_SHOW = 28
+DISPLAY_MASK = 29
 
 NAMES = (
     "unknown",
@@ -78,6 +103,35 @@ NAMES = (
     "diag_publish",
     "time_publish",
     "mqtt_loop",
+    "diag_print",
+    "diag_time",
+    "diag_address",
+    "diag_display",
+    "diag_json",
+    "gc",
+    "buttons",
+    "side_effect",
+    "background",
+    "always_loop",
+    "interrupt_show",
+    "interrupt_loop",
+    "ip_screen",
+    "rotation",
+    "composed",
+    "module_loop",
+    "module_show",
+    "display_mask",
+)
+
+# steps whose detail byte is a module's place in the registry
+MODULE_STEPS = (
+    SIDE_EFFECT,
+    BACKGROUND,
+    ALWAYS_LOOP,
+    INTERRUPT_SHOW,
+    INTERRUPT_LOOP,
+    MODULE_LOOP,
+    MODULE_SHOW,
 )
 
 _memory = bytearray(SIZE)
@@ -110,15 +164,21 @@ def attach(memory, fresh: bool) -> None:
         _memory[0 : len(MAGIC)] = MAGIC
     elif fresh:
         _memory[AT_PREVIOUS] = _memory[AT_CURRENT]
+        _memory[AT_PREVIOUS_DETAIL] = _memory[AT_CURRENT_DETAIL]
         pending = _memory[AT_SAFE_STATE] == SAFE_PENDING
         _memory[AT_SAFE_STATE] = SAFE_REPORTED if pending else SAFE_NONE
 
     _memory[AT_CURRENT] = APP
+    _memory[AT_CURRENT_DETAIL] = NO_DETAIL
 
 
-def mark(step: int) -> None:
-    """Record *step* as what the sign is about to do."""
+def mark(step: int, detail: int = NO_DETAIL) -> None:
+    """
+    Record *step* as what the sign is about to do. *detail* is one byte
+    saying which: a module's registry index, or a rotation entry's position.
+    """
     _memory[AT_CURRENT] = step
+    _memory[AT_CURRENT_DETAIL] = detail
 
 
 def previous() -> str:
@@ -127,6 +187,27 @@ def previous() -> str:
     if step < len(NAMES):
         return NAMES[step]
     return NAMES[UNKNOWN]
+
+
+def describe(module_names=()) -> str:
+    """
+    :func:`previous` with its detail, e.g. ``module_loop:clock`` or
+    ``composed:3`` (the rotation entry). *module_names* are the registered
+    modules' names in registry order; a module was recorded by its place in
+    that order, so the name is only right if the order matches last run's.
+    """
+    name = previous()
+    step = _memory[AT_PREVIOUS]
+    detail = _memory[AT_PREVIOUS_DETAIL]
+    if detail == NO_DETAIL:
+        return name
+    if step in MODULE_STEPS:
+        if detail < len(module_names):
+            return f"{name}:{module_names[detail]}"
+        return f"{name}:{detail}"
+    if step == COMPOSED:
+        return f"{name}:{detail}"
+    return name
 
 
 def safe_mode_reason() -> str:
