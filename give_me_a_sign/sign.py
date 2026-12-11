@@ -45,6 +45,7 @@ import adafruit_display_text.label
 
 from ._version import __version__
 from . import breadcrumb
+from .mqtt import _get_setting
 from .platform import Platform
 from ._paths import ASSETS_DIR
 from .config import load_config
@@ -90,6 +91,11 @@ BUILTIN_MODULES = (
 )
 
 
+# With DISPLAY_MANUAL_REFRESH the loop redraws the matrix at most this often,
+# matching auto-refresh's 60 frames per second.
+MANUAL_REFRESH_INTERVAL_NS = 16_000_000
+
+
 class GiveMeASign:  # pylint: disable=too-many-instance-attributes
     """
     The actual sign application
@@ -100,6 +106,15 @@ class GiveMeASign:  # pylint: disable=too-many-instance-attributes
 
         self.display = display
         self.display.root_group = None
+
+        # DISPLAY_MANUAL_REFRESH turns off auto-refresh and has the sign redraw
+        # the matrix from Python instead. Auto-refresh runs inside a core
+        # background task, which CircuitPython 11 changed; this takes that path
+        # out of play when chasing watchdog resets.
+        self._manual_refresh = bool(_get_setting("DISPLAY_MANUAL_REFRESH", False))
+        self._next_refresh_time = 0
+        if self._manual_refresh:
+            self.display.auto_refresh = False
 
         self._canvas_scale = max(
             1, min(display.width // CANVAS_WIDTH, display.height // CANVAS_HEIGHT)
@@ -144,6 +159,7 @@ class GiveMeASign:  # pylint: disable=too-many-instance-attributes
         """Display *group*, scaling and centering it on the physical matrix."""
         if self._canvas_scale == 1 and self._canvas_x == 0 and self._canvas_y == 0:
             self.display.root_group = group
+            self.refresh_display(force=True)
             return
 
         if self._canvas_container is None:
@@ -158,6 +174,33 @@ class GiveMeASign:  # pylint: disable=too-many-instance-attributes
             container.append(group)
 
         self.display.root_group = container
+        self.refresh_display(force=True)
+
+    @property
+    def display_refresh_mode(self) -> str:
+        """``manual`` when DISPLAY_MANUAL_REFRESH is set, otherwise ``auto``."""
+        return "manual" if self._manual_refresh else "auto"
+
+    def refresh_display(self, force: bool = False) -> None:
+        """
+        Draw pending display changes when auto-refresh is off.
+
+        Does nothing in the default auto-refresh mode. Otherwise redraws at
+        most every MANUAL_REFRESH_INTERVAL_NS, or at once when *force* is set,
+        as it is for a newly shown screen that a blocking step (startup, an
+        OTA download) would otherwise leave undrawn.
+        """
+        if not self._manual_refresh:
+            return
+        now = time.monotonic_ns()
+        if not force and now < self._next_refresh_time:
+            return
+        self._next_refresh_time = now + MANUAL_REFRESH_INTERVAL_NS
+        # keep whatever step called us on record once the refresh is done
+        step, detail = breadcrumb.current()
+        breadcrumb.mark(breadcrumb.DISPLAY_REFRESH)
+        self.display.refresh()
+        breadcrumb.mark(step, detail)
 
     def _ensure_blank_group(self):
         if self._blank_group is not None:
@@ -198,6 +241,7 @@ class GiveMeASign:  # pylint: disable=too-many-instance-attributes
         print("modules: " + ", ".join(module.NAME for module in self.modules.modules()))
         # A hard crash or brownout reboots without a word; the reset reason
         # is the only trace of it once the sign is running again.
+        print(f"display refresh: {self.display_refresh_mode}")
         print(
             f"reset reason: {self._platform.reset_reason}, "
             f"safe mode: {self._platform.safe_mode_reason}, "
@@ -308,6 +352,7 @@ class GiveMeASign:  # pylint: disable=too-many-instance-attributes
             breadcrumb.mark(breadcrumb.DISPLAY_MASK)
             self._apply_display_mask()
             breadcrumb.mark(breadcrumb.APP)
+            self.refresh_display()
 
     def _loop_body(self) -> None:
         # pylint: disable=too-many-return-statements,too-many-branches

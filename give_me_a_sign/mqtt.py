@@ -471,6 +471,7 @@ class SignMQTT:  # pylint: disable=too-many-instance-attributes
             "reset_step": self._app.platform.reset_step,
             "display_height": display_height,
             "display_width": display_width,
+            "display_refresh": self._app.display_refresh_mode,
         }
 
         breadcrumb.mark(breadcrumb.DIAG_JSON)

@@ -94,6 +94,7 @@ MATRIX_PANEL_HEIGHT = 32   # rows per panel: 32, or 64 (needs ADDR E)
 MATRIX_TILE = 2            # rows of panels stacked vertically
 MATRIX_SERPENTINE = true   # alternate panel rows rotated 180 degrees
 MATRIX_BIT_DEPTH = 2       # color depth; higher uses more RAM/CPU
+DISPLAY_MANUAL_REFRESH = false  # true: the sign redraws the matrix itself (troubleshooting)
 ```
 
 Content is laid out on a virtual 64x32 canvas and integer-scaled to fit

@@ -89,6 +89,7 @@ COMPOSED = 26
 MODULE_LOOP = 27
 MODULE_SHOW = 28
 DISPLAY_MASK = 29
+DISPLAY_REFRESH = 30
 
 NAMES = (
     "unknown",
@@ -121,6 +122,7 @@ NAMES = (
     "module_loop",
     "module_show",
     "display_mask",
+    "display_refresh",
 )
 
 # steps whose detail byte is a module's place in the registry
@@ -179,6 +181,11 @@ def mark(step: int, detail: int = NO_DETAIL) -> None:
     """
     _memory[AT_CURRENT] = step
     _memory[AT_CURRENT_DETAIL] = detail
+
+
+def current():
+    """The step being recorded now and its detail, to pass back to :func:`mark`."""
+    return _memory[AT_CURRENT], _memory[AT_CURRENT_DETAIL]
 
 
 def previous() -> str:
