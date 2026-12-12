@@ -168,9 +168,10 @@ flags = ", ".join(
     )
     if on
 )
+# Adjacent f-strings don't compile on CircuitPython, so join them with +.
 summary = (
     f"boot {boot_count}: reset reason {reset_reason}; previous run {last_run}; "
-    f"CircuitPython {os.uname().version}; tests: {flags or 'none'}"
+    + f"CircuitPython {os.uname().version}; tests: {flags or 'none'}"
 )
 print(summary)
 mark(IDLE)
@@ -393,11 +394,10 @@ while True:
 
     if now >= next_status:
         next_status = now + STATUS_INTERVAL_S
-        status = (
-            f"up {int(now - start)} s, published {published}"
-            f"{', received ' + str(received) if TEST_WIFI_MQTT else ''}, "
-            f"errors {errors}, free {gc.mem_free()}"  # pylint: disable=no-member
-        )
+        status = f"up {int(now - start)} s, published {published}, "
+        if TEST_WIFI_MQTT:
+            status += f"received {received}, "
+        status += f"errors {errors}, free {gc.mem_free()}"  # pylint: disable=no-member
         print(status)
         if TEST_WIFI_MQTT:
             try:

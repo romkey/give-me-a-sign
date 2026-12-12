@@ -243,9 +243,10 @@ class GiveMeASign:  # pylint: disable=too-many-instance-attributes
         # is the only trace of it once the sign is running again.
         print(f"display refresh: {self.display_refresh_mode}")
         print(
+            # mpy-cross rejects adjacent f-strings, so join them with +
             f"reset reason: {self._platform.reset_reason}, "
-            f"safe mode: {self._platform.safe_mode_reason}, "
-            f"last step: {self._platform.reset_step}"
+            + f"safe mode: {self._platform.safe_mode_reason}, "
+            + f"last step: {self._platform.reset_step}"
         )
 
     def start(self):
