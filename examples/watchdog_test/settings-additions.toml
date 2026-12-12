@@ -1,0 +1,28 @@
+# Flags for examples/watchdog_test/code.py. Add the ones you want to the
+# settings.toml already on CIRCUITPY, which holds the wifi_* and MQTT_*
+# settings this test reuses. Leave a flag out to get its default.
+#
+# Suggested runs, each on 11.0.0 and on a good build (11.0.0-beta.0):
+#   1. matrix only                       (both load tests off)
+#   2. matrix + flash reads              TEST_FLASH_READ = true
+#   3. matrix + Wi-Fi                    TEST_WIFI_MQTT = true
+#   4. matrix + both                     both of the above
+#   5. control: TEST_MATRIX = false with whichever run crashed
+
+TEST_MATRIX = true              # drive the matrix; false is the control run
+TEST_MATRIX_ANIMATE = true      # redraw every pass so the framebuffer keeps changing
+
+TEST_FLASH_READ = false         # random reads from CIRCUITPY files, plus os.statvfs()
+FLASH_READ_INTERVAL_MS = 50
+
+TEST_FLASH_WRITE = false        # rewrite /wdt_test.bin; needs CIRCUITPY ejected, wears flash
+FLASH_WRITE_INTERVAL_S = 10
+
+TEST_WIFI_MQTT = false          # publish to and receive from the MQTT_BROKER
+MQTT_MESSAGES_PER_S = 20
+MQTT_PAYLOAD_BYTES = 512
+
+TEST_WIFI_RECONNECT = false     # leave and rejoin Wi-Fi on a timer
+WIFI_RECONNECT_INTERVAL_S = 30
+
+STATUS_INTERVAL_S = 10
