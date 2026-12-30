@@ -164,9 +164,23 @@ their state.
 | `TEST_WIFI_RECONNECT` | `false` | Leave and rejoin Wi-Fi on a timer, and reconnect MQTT afterwards. |
 | `WIFI_RECONNECT_INTERVAL_S` | `30` | Time between reconnects. |
 | `STATUS_INTERVAL_S` | `10` | Time between status lines. |
+| `WATCHDOG_REPORT_DELAY_S` | `10` | After a watchdog reset, how long to wait before reporting it, so USB serial has time to reconnect. |
 | `MATRIX_WIDTH`, `MATRIX_PANEL_HEIGHT`, `MATRIX_TILE`, `MATRIX_SERPENTINE`, `MATRIX_BIT_DEPTH` | 64, 32, 1, true, 2 | Matrix geometry, as in Give Me A Sign. |
 
 ## Reading the results
+
+After a watchdog reset the test pauses before it reports. A reset drops
+the USB serial connection, and the computer takes a few seconds to reopen
+it, so a report printed straight away would be lost. It first prints
+
+```
+Reset by the watchdog. Waiting 10 s for USB serial to reconnect before reporting...
+```
+
+so anyone reading the console on the board's TX pin, which doesn't drop,
+knows why it has gone quiet. After `WATCHDOG_REPORT_DELAY_S` seconds it
+prints `*** The last reset was caused by the WATCHDOG ***`, then the boot
+line below, and starts the test. Other resets report at once.
 
 Every boot prints one line, on the serial console and (with
 `TEST_WIFI_MQTT` on) published retained to `<prefix>/wdt_test/<mac>/last_run`:

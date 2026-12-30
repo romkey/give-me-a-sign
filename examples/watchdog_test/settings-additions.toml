@@ -26,3 +26,4 @@ TEST_WIFI_RECONNECT = false     # leave and rejoin Wi-Fi on a timer
 WIFI_RECONNECT_INTERVAL_S = 30
 
 STATUS_INTERVAL_S = 10
+WATCHDOG_REPORT_DELAY_S = 10     # after a watchdog reset, wait for USB serial before reporting

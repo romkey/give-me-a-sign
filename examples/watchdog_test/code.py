@@ -98,6 +98,10 @@ WIFI_RECONNECT_INTERVAL_S = setting("WIFI_RECONNECT_INTERVAL_S", 30)
 
 STATUS_INTERVAL_S = setting("STATUS_INTERVAL_S", 10)
 
+# After a watchdog reset, wait this long before reporting it, so USB serial
+# has reconnected and the report isn't lost.
+WATCHDOG_REPORT_DELAY_S = setting("WATCHDOG_REPORT_DELAY_S", 10)
+
 MATRIX_WIDTH = setting("MATRIX_WIDTH", 64)
 MATRIX_PANEL_HEIGHT = setting("MATRIX_PANEL_HEIGHT", 32)
 MATRIX_TILE = setting("MATRIX_TILE", 1)
@@ -173,6 +177,17 @@ summary = (
     f"boot {boot_count}: reset reason {reset_reason}; previous run {last_run}; "
     + f"CircuitPython {os.uname().version}; tests: {flags or 'none'}"
 )
+if reset_reason == "WATCHDOG":
+    # A reset drops the USB serial connection, and the computer takes a few
+    # seconds to reopen it, so a report printed at once is lost. Say why we
+    # are pausing first, for anyone reading the TX pin, which stays up.
+    print(
+        f"Reset by the watchdog. Waiting {WATCHDOG_REPORT_DELAY_S} s"
+        + " for USB serial to reconnect before reporting..."
+    )
+    time.sleep(WATCHDOG_REPORT_DELAY_S)
+    print("*** The last reset was caused by the WATCHDOG ***")
+    start = time.monotonic()  # count this run's time from after the wait
 print(summary)
 mark(IDLE)
 
